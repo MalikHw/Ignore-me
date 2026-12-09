@@ -37,11 +37,6 @@ Alternatively, you can follow the [development setup instructions](#-development
 > By default, the app will not need to be run as administrator, unless if it was installed in a directory that requires elevated permissions. (e.g. `C:\Program Files\`, root of `C:\`, etc.)
 
 
-> [!NOTE]
-> Webview2 is required to run the app. WebView2 comes preinstalled on Windows 11. On versions older than Windows 11 you may need to install it manually.
-> If you don't have it installed, you can download it from [here](https://developer.microsoft.com/en-us/microsoft-edge/webview2).
-
-
 ## Uninstall
 
 To uninstall the app, simply go to the folder where you extracted or placed the app and delete it's folder and thats it.
@@ -71,7 +66,7 @@ Delete the `me.markterence.discordquestcompleter` folder on `%localappdata%`.
 %localappdata%/me.markterence.discordquestcompleter
 ```
 
-The folder `%localappdata%/me.markterence.discordquestcompleter` contains the WebView2 files used by Tauri for the this app. The contents of the folder varies per-user but it may look this this:
+The folder `%localappdata%/me.markterence.discordquestcompleter` contained the WebView2 files used by the previous Tauri-based version. The contents of the folder varies per-user but it may look this this:
 
 ```
 EBWebView
@@ -149,50 +144,47 @@ For Windows, for example, I used Rust and the `windows` crate to access the Win3
 I also tried a C# .NET app, which is fantastically small — only 7KB — but it may require the end-user to install the .NET 4.7 Runtime.
 
 For Linux, I don’t know where to start yet. I will try to explore more options to keep the runner binary small. It’s also a pain (Wine, Proton, etc. How does Discord detection even work on Linux? LMAO — same for macOS).  
-Additionally, if you are trying to run the windows build trough Wine in Linux, some of the dependencies such as Microsoft WebView2 somewhat problematic to install and get running.
 
 ---
 
 ## 🛠️ Tech Stack
 
 - 🦀 Rust
-- 🌐 Vue.js
-- 🧰 Tauri
+- 🖼️ [egui](https://github.com/emilk/egui) / eframe (pure-Rust UI, no webview)
 
 ## 🧑‍💻 Development Setup
 
-### 🖥️ Recommended IDE Setup
-
-- [VS Code](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
-
 ### 📋 Requirements
 
-- Tauri - make sure the [pre-requisites](https://tauri.app/start/prerequisites/) are installed such as Rust.
-- NodeJS - use any that is latest or node 20+
-- pnpm - project uses pnpm as package manager for the frontend.
+- Rust (stable, 1.81+)
+- Linux only: the usual eframe system libs (`libxkbcommon`, `libwayland`, `libx11`, OpenGL) and, to build the `src-linux` runner, GTK4 dev packages.
 
 ### 🛠️ Development
 
-Install dependencies for the Vue.js frontend using pnpm
+Build the dummy game runner for your platform and put it in `./data/` (the app looks for `data/<runner>` next to its executable, or in `./data/` when using `cargo run`):
 
 ```bash
-pnpm install
+# Windows
+cd src-win && cargo build --release && cd .. && cp src-win/target/release/src-win.exe data/
+# Linux
+cd src-linux && cargo build --release && cd .. && cp src-linux/target/release/src-linux data/
+# macOS
+cd src-darwin && cargo build --release && cd .. && cp src-darwin/target/release/src-darwin data/
 ```
 
-Make sure to build and copy the dummy game binary from `src-win` and is add it on tauri application's "resources" folder.
+Then run the app:
 
 ```bash
-pnpm build:runner:win && pnpm copy:runner:win
+cargo run
 ```
 
-Then run the Tauri dev command to start the development server.
+### 📜 Where the game list comes from
 
-```bash
-pnpm tauri dev
-```
+All sources carry Discord's public `GET /api/applications/detectable` list. The app tries them in order:
 
-- Also, get the list of detecatable games from the Discord API: `GET /api/applications/detectable` or `GET /api/:version/applications/detectable` and place the JSON file in `src/assets/gamelist.json`
-
+1. **GitHub Pages mirror** - `https://markterence.github.io/discord-quest-completer/detectable.json`, refreshed daily by `.github/workflows/pages.yaml`.
+2. **Discord directly** - `https://discord.com/api/applications/detectable`.
+3. **Bundled snapshot** - `assets/gamelist.json`, compiled into the binary (refresh it with `curl -L -o assets/gamelist.json https://discord.com/api/v10/applications/detectable`).
 
 ---
 
