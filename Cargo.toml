@@ -30,5 +30,7 @@ opt-level = 3
 lto = "thin"
 strip = true
 
-# The runner crates are standalone binaries with their own Cargo.lock.
+# The runner crates are standalone binaries with their own Cargo.lock, so keep
+# them out of this package's workspace.
 [workspace]
+exclude = ["src-win", "src-linux", "src-darwin", "src-linux-rust-sleeper", "src-template"]
