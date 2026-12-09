@@ -1,0 +1,92 @@
+
+name: build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: build (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            runner_crate: src-win
+            runner_bin: src-win.exe
+            app_bin: discord-quest-completer.exe
+          - name: linux-x64
+            os: ubuntu-latest
+            runner_crate: src-linux
+            runner_bin: src-linux
+            app_bin: discord-quest-completer
+          - name: macos
+            os: macos-latest
+            runner_crate: src-darwin
+            runner_bin: src-darwin
+            app_bin: discord-quest-completer
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # Cache the app and the runner crate (each has its own target/ dir).
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            . -> target
+            ${{ matrix.runner_crate }} -> target
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libgtk-4-dev pkg-config \
+            libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libgl1-mesa-dev
+
+      # Optional refresh of the bundled snapshot; keeps the committed one if Discord is unreachable.
+      - name: Refresh bundled game list
+        shell: bash
+        run: |
+          if curl -fsSL -o /tmp/gamelist.json "https://discord.com/api/v10/applications/detectable" \
+             && [ -s /tmp/gamelist.json ] && head -c 1 /tmp/gamelist.json | grep -q '\['; then
+            mv /tmp/gamelist.json assets/gamelist.json
+            echo "Bundled game list refreshed."
+          else
+            echo "Could not refresh game list; using the committed snapshot."
+          fi
+
+      - name: Build runner (${{ matrix.runner_crate }})
+        shell: bash
+        working-directory: ${{ matrix.runner_crate }}
+        run: cargo build --release --locked
+
+      - name: Stage runner into data/
+        shell: bash
+        run: |
+          mkdir -p data dist/data
+          cp "${{ matrix.runner_crate }}/target/release/${{ matrix.runner_bin }}" "data/${{ matrix.runner_bin }}"
+          cp "${{ matrix.runner_crate }}/target/release/${{ matrix.runner_bin }}" "dist/data/${{ matrix.runner_bin }}"
+
+      - name: Build app
+        run: cargo build --release --locked
+
+      - name: Collect files
+        shell: bash
+        run: cp "target/release/${{ matrix.app_bin }}" dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: discord-quest-completer-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
